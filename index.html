@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time Organizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f3f1ea;--ink:#16201e;--mute:#5d6b67;--card:#fffdf8;--line:#dcd8cb;--acc:#1f6f5c;--ring:#d9e3de;--on:#fff;--bad:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#10201d;--ink:#eef2ef;--mute:#9db0aa;--card:#18302b;--line:#27463f;--acc:#59c3a5;--ring:#27463f;--on:#0b1a17;--bad:#ff8a80}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:18px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
+#clock{color:var(--mute);font-variant-numeric:tabular-nums;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px 16px;margin:14px 0}
+.hero{text-align:center}
+.ringwrap{position:relative;width:230px;height:230px;margin:0 auto}
+svg{width:100%;height:100%;transform:rotate(-90deg)}
+.track{stroke:var(--ring)}.bar{stroke:var(--acc);transition:stroke-dashoffset .9s linear}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#emoji{font-size:32px}
+#time{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+#left{font-size:13px;color:var(--mute)}
+#name{font-size:22px;font-weight:700;margin:14px 0 2px}
+#range,#next{font-size:14px;color:var(--mute);margin:2px 0}
+button,select,input{font:inherit;font-size:15px;color:var(--ink)}
+button{border:1px solid var(--line);background:transparent;padding:9px 15px;border-radius:999px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button.danger{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.bar2{display:flex;justify-content:space-between;align-items:center;margin:22px 0 6px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid var(--line);border-radius:14px}
+li .e{font-size:20px;width:28px;text-align:center}
+li .info{flex:1;min-width:0}
+li .n{font-size:15px;overflow-wrap:anywhere}
+li .t{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+li button{padding:6px 11px;font-size:13px}
+li.past{opacity:.5}
+li.now{background:var(--card);border:1px solid var(--acc);font-weight:700}
+.empty{color:var(--mute);text-align:center;padding:18px 0;font-size:14px}
+form{display:none;margin:0}
+form.open{display:block}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#msg{color:var(--bad);font-size:13px;min-height:18px;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){.bar{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>My time organizer</h1><span id="clock"></span></header>
+
+<section class="card hero" aria-live="polite">
+  <div class="ringwrap">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54" fill="none" stroke-width="8"/><circle id="bar" class="bar" cx="60" cy="60" r="54" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="339.3"/></svg>
+    <div class="mid"><div id="emoji"></div><div id="time">--:--</div><div id="left"></div></div>
+  </div>
+  <div id="name">Loading…</div>
+  <div id="range"></div>
+  <div id="next"></div>
+  <div class="row"><button id="alertBtn" type="button">Alerts off</button></div>
+</section>
+
+<div class="bar2"><h2>Your schedule</h2><button id="openAdd" class="pri" type="button">Add activity</button></div>
+
+<section class="card" id="formCard" style="display:none">
+<form id="form" class="open" autocomplete="off">
+  <label for="fname">What will you do?</label>
+  <input id="fname" type="text" maxlength="40" placeholder="e.g. Study Python" required>
+  <div class="two">
+    <div><label for="fstart">Start</label><input id="fstart" type="time" required></div>
+    <div><label for="fend">End</label><input id="fend" type="time" required></div>
+  </div>
+  <label for="femoji">Icon</label>
+  <select id="femoji"></select>
+  <p id="msg" role="alert"></p>
+  <div class="row"><button id="saveBtn" class="pri" type="submit">Add</button><button id="cancelBtn" type="button">Cancel</button></div>
+</form>
+</section>
+
+<ul id="list"></ul>
+
+<div class="row" style="margin-top:26px">
+  <button id="resetBtn" type="button">Load my routine</button>
+  <button id="clearBtn" class="danger" type="button">Clear all</button>
+</div>
+</main>
+
+<script>
+var ICONS=["📌","😴","🍳","🍚","🍽️","💻","📚","🏃","🚿","☕","🛋️","🧹","🚌","🏋️","🎵","💼","🛒","📞","🧘","🎮"];
+var DEFAULTS=[
+["00:00","07:00","Sleep","😴"],["07:00","09:00","Wake up and breakfast","🍳"],["09:00","11:00","Free time and chores","🧹"],
+["11:00","12:00","Lunch","🍚"],["12:00","13:00","Rest","🛋️"],["13:00","16:00","Study time","💻"],["16:00","17:00","Break","☕"],
+["17:00","18:00","Get ready for jogging","🎒"],["18:00","20:00","Jogging","🏃"],["20:00","21:00","Dinner","🍽️"],
+["21:00","23:00","Learning","📚"],["23:00","00:00","Wind down","🌙"]];
+if(ICONS.indexOf("🎒")<0)ICONS.push("🎒");if(ICONS.indexOf("🌙")<0)ICONS.push("🌙");
+
+var $=function(id){return document.getElementById(id)};
+var blocks=[],editingId=null,alertsOn=false,lastKey=null,ctx=null;
+
+function load(){
+  try{blocks=JSON.parse(localStorage.getItem("to_blocks"));}catch(e){blocks=null}
+  if(!Array.isArray(blocks)){blocks=defaults();save()}
+  try{alertsOn=localStorage.getItem("to_alerts")==="1"}catch(e){}
+}
+function defaults(){return DEFAULTS.map(function(d,i){return{id:Date.now()+i,start:d[0],end:d[1],name:d[2],emoji:d[3]}})}
+function save(){try{localStorage.setItem("to_blocks",JSON.stringify(blocks))}catch(e){}}
+
+function mins(t){var p=t.split(":");return +p[0]*60+ +p[1]}
+function fmt(t){var p=t.split(":"),h=+p[0],ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+p[1]+" "+ap}
+function two(n){return String(n).padStart(2,"0")}
+function span(b){var s=mins(b.start)*60,e=mins(b.end)*60;if(e<=s)e+=86400;return[s,e]}
+
+function overlaps(a,b){
+  var x=span(a),y=span(b);
+  return [-86400,0,86400].some(function(sh){return x[0]<y[1]+sh&&y[0]+sh<x[1]});
+}
+
+function render(){
+  var list=$("list");list.innerHTML="";
+  blocks.sort(function(a,b){return a.start.localeCompare(b.start)});
+  if(!blocks.length){var p=document.createElement("div");p.className="empty";p.textContent="No activities yet. Press Add activity to plan your day.";list.appendChild(p)}
+  blocks.forEach(function(b){
+    var li=document.createElement("li");li.id="b"+b.id;
+    var e=document.createElement("span");e.className="e";e.textContent=b.emoji||"📌";
+    var info=document.createElement("div");info.className="info";
+    var n=document.createElement("div");n.className="n";n.textContent=b.name;
+    var t=document.createElement("div");t.className="t";t.textContent=fmt(b.start)+" – "+fmt(b.end);
+    info.appendChild(n);info.appendChild(t);
+    var ed=document.createElement("button");ed.type="button";ed.textContent="Edit";ed.onclick=function(){openForm(b.id)};
+    var del=document.createElement("button");del.type="button";del.className="danger";del.textContent="Delete";
+    del.onclick=function(){
+      if(del.dataset.sure){blocks=blocks.filter(function(x){return x.id!==b.id});save();if(editingId===b.id)closeForm();render()}
+      else{del.dataset.sure="1";del.textContent="Sure?";setTimeout(function(){del.dataset.sure="";del.textContent="Delete"},2500)}
+    };
+    li.appendChild(e);li.appendChild(info);li.appendChild(ed);li.appendChild(del);list.appendChild(li);
+  });
+  tick(true);
+}
+
+function openForm(id){
+  editingId=id||null;
+  var b=blocks.filter(function(x){return x.id===id})[0];
+  $("fname").value=b?b.name:"";$("fstart").value=b?b.start:"";$("fend").value=b?b.end:"";
+  $("femoji").value=b?(b.emoji||"📌"):"📌";
+  $("saveBtn").textContent=b?"Save changes":"Add";$("msg").textContent="";
+  $("formCard").style.display="block";$("fname").focus();
+  $("formCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function closeForm(){editingId=null;$("formCard").style.display="none";$("form").reset()}
+
+$("form").onsubmit=function(ev){
+  ev.preventDefault();
+  var nb={id:editingId||Date.now(),start:$("fstart").value,end:$("fend").value,name:$("fname").value.trim(),emoji:$("femoji").value};
+  if(!nb.name||!nb.start||!nb.end)return;
+  if(nb.start===nb.end){$("msg").textContent="Start and end can’t be the same time.";return}
+  var clash=blocks.filter(function(x){return x.id!==nb.id&&overlaps(nb,x)})[0];
+  if(clash){$("msg").textContent="This overlaps with “"+clash.name+"” ("+fmt(clash.start)+" – "+fmt(clash.end)+"). Change the time or edit that one.";return}
+  if(editingId){blocks=blocks.map(function(x){return x.id===editingId?nb:x})}else{blocks.push(nb)}
+  save();closeForm();render();
+};
+$("openAdd").onclick=function(){openForm(null)};
+$("cancelBtn").onclick=closeForm;
+
+$("resetBtn").onclick=function(){
+  var b=this;if(b.dataset.sure){blocks=defaults();save();closeForm();render();b.dataset.sure="";b.textContent="Load my routine"}
+  else{b.dataset.sure="1";b.textContent="Replace everything? Press again";setTimeout(function(){b.dataset.sure="";b.textContent="Load my routine"},3000)}
+};
+$("clearBtn").onclick=function(){
+  var b=this;if(b.dataset.sure){blocks=[];save();closeForm();render();b.dataset.sure="";b.textContent="Clear all"}
+  else{b.dataset.sure="1";b.textContent="Delete all? Press again";setTimeout(function(){b.dataset.sure="";b.textContent="Clear all"},3000)}
+};
+
+function beep(){
+  try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
+  [0,.35].forEach(function(d){var o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=.15;o.start(ctx.currentTime+d);o.stop(ctx.currentTime+d+.25)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}
+}
+function paintAlert(){var b=$("alertBtn");b.textContent=alertsOn?"Alerts on":"Alerts off";b.classList.toggle("pri",alertsOn)}
+$("alertBtn").onclick=function(){
+  alertsOn=!alertsOn;try{localStorage.setItem("to_alerts",alertsOn?"1":"0")}catch(e){}
+  paintAlert();
+  if(alertsOn){beep();try{window.Notification&&Notification.permission==="default"&&Notification.requestPermission()}catch(e){}}
+};
+
+function tick(force){
+  var d=new Date(),s=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();
+  $("clock").textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  var cur=null,rem=0,tot=1;
+  blocks.forEach(function(b){
+    if(cur)return;var sp=span(b);
+    [s,s+86400].forEach(function(t){if(!cur&&t>=sp[0]&&t<sp[1]){cur=b;rem=sp[1]-t;tot=sp[1]-sp[0]}});
+  });
+  var nxt=null,best=1e9;
+  blocks.forEach(function(b){
+    if(cur&&b.id===cur.id)return;var diff=(mins(b.start)*60-s+86400)%86400;
+    if(diff>0&&diff<best){best=diff;nxt=b}
+  });
+  if(cur){
+    var h=Math.floor(rem/3600),m=Math.floor(rem%3600/60),sc=rem%60;
+    $("time").textContent=(h?h+":"+two(m):two(m))+":"+two(sc);
+    $("left").textContent=h?"hours left":"minutes left";
+    $("emoji").textContent=cur.emoji||"📌";$("name").textContent=cur.name;
+    $("range").textContent=fmt(cur.start)+" – "+fmt(cur.end);
+    $("bar").style.strokeDashoffset=339.3*(1-(tot-rem)/tot);
+  }else{
+    $("time").textContent="--:--";$("left").textContent="";$("emoji").textContent="🕒";
+    $("name").textContent=blocks.length?"Nothing planned right now":"No schedule yet";
+    $("range").textContent="";$("bar").style.strokeDashoffset=339.3;
+  }
+  $("next").textContent=nxt?"Next: "+nxt.name+" at "+fmt(nxt.start):"";
+  blocks.forEach(function(b){
+    var li=$("b"+b.id);if(!li)return;
+    var isNow=cur&&cur.id===b.id;
+    li.className=isNow?"now":(!cur||true)&&span(b)[1]<=s&&!isNow?"past":"";
+  });
+  var key=cur?String(cur.id):"none";
+  if(!force&&lastKey!==null&&key!==lastKey&&alertsOn){
+    beep();
+    try{if(window.Notification&&Notification.permission==="granted")new Notification((cur?(cur.emoji||"")+" "+cur.name:"Block finished"),{body:cur?"Until "+fmt(cur.end):"Nothing planned now"})}catch(e){}
+  }
+  lastKey=key;
+}
+
+ICONS.forEach(function(i){var o=document.createElement("option");o.value=i;o.textContent=i;$("femoji").appendChild(o)});
+load();paintAlert();render();setInterval(function(){tick(false)},1000);
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+</script>
+</body>
+</html>
